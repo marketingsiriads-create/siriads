@@ -1,0 +1,180 @@
+<!-- views/transport.ejs (updated to use DB, graphs) -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transport</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-light">
+  <div class="container py-4">
+    <h1>Transport</h1>
+    <button class="btn btn-primary mb-3" data-bs-toggle="modal" data-bs-target="#addModal">Add Transport</button>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Person</th>
+          <th>Amount</th>
+          <th>Purpose</th>
+          <th>Vehicle</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% transports.forEach(transport => { %>
+          <tr>
+            <td><%= transport.date.toISOString().split('T')[0] %></td>
+            <td>
+              <%= transport.person.name %>
+              <% if (transport.person.image) { %>
+                <img src="<%= transport.person.image %>" alt="Pic" style="width: 30px; border-radius: 50%;">
+              <% } %>
+            </td>
+            <td><%= transport.amount %></td>
+            <td><%= transport.purpose %></td>
+            <td><%= transport.vehicle %></td>
+            <td>
+              <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#editModal" onclick="editTransport('<%= transport._id %>', '<%= transport.date.toISOString().split('T')[0] %>', '<%= transport.person._id %>', '<%= transport.amount %>', '<%= transport.purpose %>', '<%= transport.vehicle %>')">Edit</button>
+              <form style="display:inline;" action="/transport/<%= transport._id %>?_method=DELETE" method="POST">
+                <button class="btn btn-sm btn-danger" type="submit">Delete</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+
+    <div class="card mt-4">
+      <div class="card-body">
+        <canvas id="transportChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Modal -->
+  <div class="modal fade" id="addModal">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form action="/transport" method="POST">
+          <div class="modal-header">
+            <h5 class="modal-title">Add Transport</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label for="date">Date</label>
+              <input type="date" class="form-control" name="date" required>
+            </div>
+            <div class="mb-3">
+              <label for="person">Person</label>
+              <select class="form-select" name="person" required>
+                <% employees.forEach(emp => { %>
+                  <option value="<%= emp._id %>"><%= emp.name %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label for="amount">Amount</label>
+              <input type="number" class="form-control" name="amount" required>
+            </div>
+            <div class="mb-3">
+              <label for="purpose">Purpose</label>
+              <input type="text" class="form-control" name="purpose">
+            </div>
+            <div class="mb-3">
+              <label for="vehicle">Vehicle</label>
+              <input type="text" class="form-control" name="vehicle">
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="submit" class="btn btn-primary">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Modal -->
+  <div class="modal fade" id="editModal">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form method="POST" id="editForm">
+          <input type="hidden" name="_method" value="PUT">
+          <div class="modal-header">
+            <h5 class="modal-title">Edit Transport</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label for="date">Date</label>
+              <input type="date" class="form-control" name="date" id="editDate" required>
+            </div>
+            <div class="mb-3">
+              <label for="person">Person</label>
+              <select class="form-select" name="person" id="editPerson" required>
+                <% employees.forEach(emp => { %>
+                  <option value="<%= emp._id %>"><%= emp.name %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label for="amount">Amount</label>
+              <input type="number" class="form-control" name="amount" id="editAmount" required>
+            </div>
+            <div class="mb-3">
+              <label for="purpose">Purpose</label>
+              <input type="text" class="form-control" name="purpose" id="editPurpose">
+            </div>
+            <div class="mb-3">
+              <label for="vehicle">Vehicle</label>
+              <input type="text" class="form-control" name="vehicle" id="editVehicle">
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="submit" class="btn btn-primary">Update</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    function editTransport(id, date, person, amount, purpose, vehicle) {
+      document.getElementById('editForm').action = '/transport/' + id;
+      document.getElementById('editDate').value = date;
+      document.getElementById('editPerson').value = person;
+      document.getElementById('editAmount').value = amount;
+      document.getElementById('editPurpose').value = purpose;
+      document.getElementById('editVehicle').value = vehicle;
+    }
+
+    const monthlyData = <%= JSON.stringify(monthlyData) %>;
+    const labels = monthlyData.map(d => d._id);
+    const data = monthlyData.map(d => d.totalAmount);
+    new Chart(document.getElementById('transportChart'), {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Monthly Transport Costs',
+          data: data,
+          borderColor: 'rgb(75, 192, 192)',
+          tension: 0.1
+        }]
+      },
+      options: {
+        scales: {
+          y: {
+            beginAtZero: true
+          }
+        }
+      }
+    });
+  </script>
+</body>
+</html>
